@@ -14,7 +14,7 @@
 ## 发布闭环（读写分离）
 
 1. 面板源码仓库 `iPanel` 的 Gitea CI 负责编译源码、打安装包，并用 GitHub PAT 在本仓库以 `draft → upload assets → publish` 方式创建正式 Release（`prerelease=false`）。
-2. Release 发布（或 Release 说明编辑/删除）会自动触发本仓库 `.github/workflows/publish.yaml`：
+2. Release 发布（或 Release 说明编辑/删除）会触发本仓库的桥接 workflow `.github/workflows/trigger-pages.yml`：它通过 GitHub 自带 `GITHUB_TOKEN`（`actions: write`）调用 `workflow_dispatch` 并指定 **`ref: main`** 触发 `.github/workflows/publish.yaml`（这样 `publish.yaml` 的 `ref` 始终是 `main` 分支，不会触发 `github-pages` 环境只放行 `main` 分支的保护规则拦截 tag ref）。`publish.yaml` 随后执行：
    - 运行测试与构建 React 应用；
    - 从 GitHub Releases API 拉取最新版本数据生成 `releases.json`、`latest`、`changelog.json`；
    - 部署到 GitHub Pages。
