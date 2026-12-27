@@ -1,0 +1,63 @@
+name: Update GeoIP database
+
+on:
+  schedule:
+    - cron: '23 3 3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-geoip
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download and publish GeoIP.mmdb to geoip Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+
+          ym=$(date -u +%Y-%m)
+          prev_ym=$(date -u -d "$ym-01 -1 month" +%Y-%m)
+          curl -fSL --connect-timeout 15 --max-time 180 --retry 2 -o GeoIP.mmdb.gz \
+            "https://download.db-ip.com/free/dbip-city-lite-${ym}.mmdb.gz" || \
+          curl -fSL --connect-timeout 15 --max-time 180 --retry 2 -o GeoIP.mmdb.gz \
+            "https://download.db-ip.com/free/dbip-city-lite-${prev_ym}.mmdb.gz"
+
+          gzip -dc GeoIP.mmdb.gz > GeoIP.mmdb
+          size=$(wc -c < GeoIP.mmdb | tr -d ' ')
+          if [[ ! $size =~ ^[0-9]+$ ]] || (( size < 10485760 )); then
+            echo "Unexpected GeoIP.mmdb size: $size" >&2
+            exit 1
+          fi
+          sha256sum GeoIP.mmdb > GeoIP.mmdb.sha256
+
+          gh release view geoip -R "$REPO" >/dev/null 2>&1 || \
+            gh release create geoip -R "$REPO" --latest=false \
+              --title "GeoIP Database (auto-updated)" \
+              --notes "Monthly auto-updated DB-IP City Lite GeoIP database (https://db-ip.com/) used for iPanel packaging and runtime fallback."
+
+          gh release upload geoip GeoIP.mmdb --clobber -R "$REPO"
+          gh release upload geoip GeoIP.mmdb.sha256 --clobber -R "$REPO"
+
+          expected=$(awk '{print $1}' GeoIP.mmdb.sha256)
+          public_base="https://github.com/${REPO}/releases/download/geoip"
+          actual=''
+          for attempt in 1 2 3 4 5; do
+            actual=$(curl -q -fsSL --connect-timeout 10 --max-time 60 -H 'Cache-Control: no-cache' "$public_base/GeoIP.mmdb.sha256" | awk '{print $1}') || actual=''
+            [[ $actual == "$expected" ]] && break
+            sleep 5
+          done
+          [[ $actual == "$expected" ]] || { echo 'Public GeoIP.mmdb.sha256 mismatch after upload' >&2; exit 1; }
+          echo "GeoIP database published and verified ($size bytes, sha256 $expected)"

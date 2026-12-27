@@ -1,58 +1,87 @@
-# iPanel 官网与安装包分发
+# iPanel 官网与安装包入口
 
-本仓库专门存放 iPanel 宣传页（`index.html`）和安装包的公开发布配置，替代原先放在 `iPanel` 主仓库 `scripts/index.html` 中的宣传页。
+本仓库（GitHub `aigrego/ipanel`）承载 iPanel 的社区宣传官网、安装引导脚本和公开发布入口。
 
-安装包二进制不提交进 Git 历史（保持仓库轻量），而是由 GitHub Actions 从包源拉取、校验 SHA-256 后发布到两个位置：
+- **React 官网**：使用 Vite + React + TypeScript 构建，部署到 **GitHub Pages**（默认 `https://aigrego.github.io/ipanel/`）。
+  - `/`：宣传页、一键安装命令、版本记录与下载列表（展示 Release Notes、安装包与 SHA-256 下载链接）。
+  - `/quick_start.sh`：一键安装引导脚本，从 GitHub Releases 下载安装包并校验 SHA-256。
+  - `/legal/licenses.html`：社区软件许可协议静态页。
+  - `/latest`：最新正式版本号（纯文本），由 CI 根据 GitHub Releases 自动生成。
+  - `/releases.json`：版本列表构建时快照，供页面首屏秒开与 GitHub API 限流时降级展示。
+  - `/changelog.json`：面板在线升级模块读取的版本日志（由 CI 从 Release Notes 生成）。
+- **安装包唯一分发源**：**GitHub Releases**（`https://github.com/aigrego/ipanel/releases`）。仓库的 Pages 和 Actions **不会**把安装包上传到其他对象存储，Pages 站点本身也不存放安装包二进制。
 
-1. **GitHub Pages**（默认 `https://aigrego.github.io/ipanel/`）
-   - `/`（`index.html`）：宣传页
-   - `/quick_start.sh`：一键安装脚本（内置 GitHub Pages + RustFS 多镜像测速与回退）
-   - `/latest`：最新版本号文本
-   - `/releases/<版本>/ipanel-<版本>-linux-amd64.tar.gz` 与 `.sha256`：安装包与校验文件（默认保留最近 5 个可获取的版本）
-   - `/geo/GeoIP.mmdb`：从安装包内提取的 GeoIP 数据
-2. **RustFS 对象存储**（S3 端点 `https://s3.innev.cn/innev-cloud/ipanel`，公开镜像如 `https://ipanel.resource.innev.cn`）
-   - 上传相同的 `latest`、`quick_start.sh`、`index.html`、`geo/GeoIP.mmdb` 和当前版本的 `releases/<版本>/...` 文件，并在公开访问地址回读校验通过后才更新 `latest`。
+## 发布闭环（读写分离）
 
-同时，workflow 会把当前版本的 `.tar.gz` 和 `.sha256` 上传到对应的 **GitHub Release** 资产中，方便直接下载历史版本。
+1. 面板源码仓库 `iPanel` 的 Gitea CI 负责编译源码、打安装包，并用 GitHub PAT 在本仓库以 `draft → upload assets → publish` 方式创建正式 Release（`prerelease=false`）。
+2. Release 发布（或 Release 说明编辑/删除）会自动触发本仓库 `.github/workflows/publish.yaml`：
+   - 运行测试与构建 React 应用；
+   - 从 GitHub Releases API 拉取最新版本数据生成 `releases.json`、`latest`、`changelog.json`；
+   - 部署到 GitHub Pages。
+3. 用户在浏览器访问 Pages 时：首屏读取同域 `releases.json` 快照，随后后台直接请求 GitHub Releases API 刷新最新列表；若遇到 GitHub API 未认证限流（60 次/小时/IP）或网络问题，会自动保留快照或本地缓存数据，不影响页面正常浏览与安装。
 
-## 发布方式
+## 本地开发、测试与构建
 
-先确保对应版本的 iPanel 安装包已经由 `iPanel` 主仓库的 Gitea CI 构建并上传到 RustFS（`https://ipanel.resource.innev.cn/releases/<版本>/` 可访问）。
+要求 Node.js 24+：
 
-然后在 GitHub 上通过以下任一方式触发：
+```bash
+npm install
+npm run type-check   # TypeScript 类型检查
+npm test             # node --test 纯逻辑与元数据脚本测试
+npm run build        # 类型检查 + Vite 构建到 dist/
+npm run dev          # 本地开发服务器（默认 http://localhost:5173/ipanel/）
+```
 
-- **打标签触发**（推荐，标签名与 iPanel 版本一致）：
-  ```bash
-  git tag v2.6.2-rc.39
-  git push origin v2.6.2-rc.39
-  ```
-- **手动触发**（Actions → `Publish site and installer` → `Run workflow`，填写 `version`，留空则取包源当前 `latest`）。
+本地单独生成元数据（可选）：
 
-## GitHub 仓库配置要求
+```bash
+# 需要先在本地 build 出 dist/；GITHUB_TOKEN 可选（不传走匿名 API，60 次/小时限额）
+node scripts/generate-release-meta.mjs
+```
 
-- **Settings → Pages → Build and deployment → Source**：选择 **GitHub Actions**（workflow 使用 `actions/upload-pages-artifact` + `actions/deploy-pages`）。
-- **Settings → Secrets and variables → Actions → Secrets**：
-  - `RUSTFS_ACCESS_KEY`：S3 访问密钥
-  - `RUSTFS_SECRET_KEY`：S3 私有密钥
-- **Variables**（可选，不设置时使用默认值）：
-  - `RUSTFS_ENDPOINT`：默认 `https://s3.innev.cn/innev-cloud/ipanel`（S3 PUT 桶路径）
-  - `RUSTFS_PUBLIC_URL`：默认 `https://ipanel.resource.innev.cn`（RustFS 公共镜像列表，逗号分隔，作为 `quick_start.sh` 的备用镜像）
-  - `PAGES_BASE_URL`：默认按仓库自动推导（`https://aigrego.github.io/ipanel`）；配置自定义域名时在此覆盖
-  - `PACKAGE_SOURCE_URL`：默认 `https://s3.innev.cn/innev-cloud/ipanel,https://ipanel.resource.innev.cn`（workflow 拉取安装包与 `quick_start.sh` 的源，逗号分隔依次回退）
-  - `PUBLIC_PROBE_BASES`：默认 `https://s3.innev.cn/innev-cloud/ipanel,https://ipanel.resource.innev.cn`（S3 PUT 后公开回读校验地址）
-  - `PAGES_KEEP_RELEASES`：Pages 上保留的版本数量，默认 `5`（注意 GitHub Pages 建议站点总大小保持在 1 GB 以内）
+## GitHub 仓库配置
+
+- **Settings → Pages → Build and deployment → Source**：选择 **GitHub Actions**。
+- **Variables（可选）**：
+  - `VITE_BASE_PATH`：Vite 资源基础路径，默认 `/ipanel/`。如果以后给本仓库绑定自定义域名并使用根路径访问，设置为 `/`。
+- 本仓库 Pages 部署使用 workflow 自带的 `GITHUB_TOKEN`（`contents: read` / `pages: write` / `id-token: write` 按 job 最小授权），**不需要配置任何 S3 / RustFS 密钥**。
+
+### 上游 CI 需要的凭证（配置在 Gitea 的 `iPanel` 主仓）
+
+Gitea CI 需要把构建产物上传到本仓库 Releases，请在 Gitea `iPanel` 仓库配置：
+
+- Secret `IPANEL_GH_TOKEN`：GitHub Fine-grained Personal Access Token，仅授权 `aigrego/ipanel` 仓库的 **Contents: Read and write** 权限。
+- Secret `INNEV_CI_TOKEN`：用于 Gitea CI checkout 源码（沿用原有配置）。
+
+因为使用的是外部 PAT 调用 GitHub API 发布 Release，发布动作会正常触发本仓库的 `release` (`published`) 事件，从而自动更新 Pages，无需额外跨仓触发配置。
+
+### GeoIP 数据库自动更新
+
+`package.sh` 打包安装包时需要内置 `GeoIP.mmdb`，运行期缺失兜底也从本仓库下载。为避免循环依赖和 GeoIP 版本停滞：
+
+- 仓库内置 `.github/workflows/update-geoip.yml`（每月自动运行 + 支持手动触发）。
+- 它从 DB-IP 免费数据源下载最新月度 `dbip-city-lite` 库，解压并校验后上传到固定 tag 为 `geoip` 的常青 Release：
+  - `https://github.com/aigrego/ipanel/releases/download/geoip/GeoIP.mmdb`
+  - `https://github.com/aigrego/ipanel/releases/download/geoip/GeoIP.mmdb.sha256`
+- 首次部署或全新初始化仓库时，请在 GitHub Actions 页面手动运行一次 **Update GeoIP database** 初始化 `geoip` Release，确保后续主仓打包脚本能拉到 GeoIP。
 
 ## 安装命令
 
-通过 GitHub Pages 地址安装（脚本会自动在 Pages 与 RustFS 镜像中选当前网络下最快的源下载安装包）：
+最新版本：
 
 ```bash
 sudo bash -c "$(curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh)"
 ```
 
-指定版本：
+指定版本（下载脚本到本地后用 sudo 执行，保证交互式安装终端可用）：
 
 ```bash
 curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh -o /tmp/ipanel-install.sh
-sudo bash /tmp/ipanel-install.sh v2.6.2-rc.39
+sudo bash /tmp/ipanel-install.sh v2.6.2-rc.40
 ```
+
+可选环境变量覆盖（默认无需设置）：
+
+- `IPANEL_META_URL`：读取 `latest` 的元数据基址（默认 `https://aigrego.github.io/ipanel`，逗号分隔多个 https 地址）。
+- `IPANEL_RELEASE_BASE`：安装包下载基址（默认 `https://github.com/aigrego/ipanel/releases/download`，逗号分隔多个 https 地址；可填支持 `https://<加速前缀>/https://github.com/.../download` 形式的下载代理前缀）。
+- `ALLOW_HTTP=1`：仅在用户明确搭建内网 http 镜像时允许 `http://` 下载地址（默认强制 https）。
