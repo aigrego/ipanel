@@ -4,7 +4,7 @@
 
 安装包二进制不提交进 Git 历史（保持仓库轻量），而是由 GitHub Actions 从包源拉取、校验 SHA-256 后发布到两个位置：
 
-1. **GitHub Pages**（默认 `https://aigrego.github.io/ipanel.github.io/`）
+1. **GitHub Pages**（默认 `https://aigrego.github.io/ipanel/`）
    - `/`（`index.html`）：宣传页
    - `/quick_start.sh`：一键安装脚本（内置 GitHub Pages + RustFS 多镜像测速与回退）
    - `/latest`：最新版本号文本
@@ -37,7 +37,7 @@
 - **Variables**（可选，不设置时使用默认值）：
   - `RUSTFS_ENDPOINT`：默认 `https://s3.innev.cn/innev-cloud/ipanel`（S3 PUT 桶路径）
   - `RUSTFS_PUBLIC_URL`：默认 `https://ipanel.resource.innev.cn`（RustFS 公共镜像列表，逗号分隔，作为 `quick_start.sh` 的备用镜像）
-  - `PAGES_BASE_URL`：默认按仓库自动推导（`https://aigrego.github.io/ipanel.github.io`）；配置自定义域名时在此覆盖
+  - `PAGES_BASE_URL`：默认按仓库自动推导（`https://aigrego.github.io/ipanel`）；配置自定义域名时在此覆盖
   - `PACKAGE_SOURCE_URL`：默认 `https://s3.innev.cn/innev-cloud/ipanel,https://ipanel.resource.innev.cn`（workflow 拉取安装包与 `quick_start.sh` 的源，逗号分隔依次回退）
   - `PUBLIC_PROBE_BASES`：默认 `https://s3.innev.cn/innev-cloud/ipanel,https://ipanel.resource.innev.cn`（S3 PUT 后公开回读校验地址）
   - `PAGES_KEEP_RELEASES`：Pages 上保留的版本数量，默认 `5`（注意 GitHub Pages 建议站点总大小保持在 1 GB 以内）
@@ -47,12 +47,12 @@
 通过 GitHub Pages 地址安装（脚本会自动在 Pages 与 RustFS 镜像中选当前网络下最快的源下载安装包）：
 
 ```bash
-sudo bash -c "$(curl -fsSL https://aigrego.github.io/ipanel.github.io/quick_start.sh)"
+sudo bash -c "$(curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh)"
 ```
 
 指定版本：
 
 ```bash
-curl -fsSL https://aigrego.github.io/ipanel.github.io/quick_start.sh -o /tmp/ipanel-install.sh
+curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh -o /tmp/ipanel-install.sh
 sudo bash /tmp/ipanel-install.sh v2.6.2-rc.39
 ```

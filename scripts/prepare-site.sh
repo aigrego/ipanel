@@ -7,7 +7,7 @@ dist=${SITE_DIST:-$repo_root/dist}
 
 package_sources=${PACKAGE_SOURCE_BASES:-https://s3.innev.cn/innev-cloud/ipanel,https://ipanel.resource.innev.cn}
 rustfs_public=${RUSTFS_PUBLIC_URL:-https://ipanel.resource.innev.cn}
-pages_base=${PAGES_BASE_URL:-https://aigrego.github.io/ipanel.github.io}
+pages_base=${PAGES_BASE_URL:-https://aigrego.github.io/ipanel}
 keep=${KEEP_RELEASES:-5}
 include_history=${INCLUDE_HISTORY:-1}
 version=${RELEASE_VERSION:-${1:-}}
