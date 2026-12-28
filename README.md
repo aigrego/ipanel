@@ -82,6 +82,6 @@ sudo bash /tmp/ipanel-install.sh v2.6.2-rc.40
 
 可选环境变量覆盖（默认无需设置）：
 
-- `IPANEL_META_URL`：读取 `latest` 的元数据基址（默认 `https://aigrego.github.io/ipanel`，逗号分隔多个 https 地址）。
-- `IPANEL_RELEASE_BASE`：安装包下载基址（默认 `https://github.com/aigrego/ipanel/releases/download`，逗号分隔多个 https 地址；可填支持 `https://<加速前缀>/https://github.com/.../download` 形式的下载代理前缀）。
-- `ALLOW_HTTP=1`：仅在用户明确搭建内网 http 镜像时允许 `http://` 下载地址（默认强制 https）。
+- `IPANEL_META_URL`：元数据基址（默认 `https://aigrego.github.io/ipanel`，逗号分隔多个 http/https 地址），用于读取 `latest` 版本号。
+- `RUSTFS_PUBLIC_URL`：安装包下载基址列表（逗号分隔，默认 `http://livebook:19000/innev-cloud/ipanel,https://aigrego.github.io/ipanel,https://ipanel.resource.innev.cn`，同时兼容 `http://` 内网地址与 `https://` 公网地址）。按顺序依次尝试：先直连 `<基址>/releases/<版本>/<文件>`（及 `.sha256`），若不存在再读 `<基址>/releases.json` 解析出该版本的 GitHub Releases 资产直链下载；每个候选包均做 SHA-256 校验。内网优先命中 `livebook` RustFS，外网连不上 `livebook` 会自动跳过到 Pages（经 `releases.json` 转到 GitHub Releases 下载），`ipanel.resource.innev.cn` 仅作最后兜底。安装下载列表不包含 GitHub API（`api.github.com`）源。
+- `IPANEL_RELEASE_BASE`：可选的安装包目录前缀覆盖（逗号分隔多个 http/https 地址，按 `<前缀>/<版本>/<文件>` 布局下载；设置后完全替换上面的 `RUSTFS_PUBLIC_URL` 默认列表）。
