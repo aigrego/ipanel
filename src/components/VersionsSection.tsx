@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReleaseEntry } from '../types';
-import { buildInstallCommand, formatBytes, formatDate } from '../utils/releases';
+import { buildInstallCommand, formatBytes, formatDate, pickDisplayedReleases } from '../utils/releases';
 import { resolvePagesBase } from '../utils/browser';
 import ReleaseNotes from './ReleaseNotes';
 
@@ -13,6 +13,7 @@ interface Props {
 export default function VersionsSection({ releases, latest, loaded }: Props) {
   const pagesBase = resolvePagesBase();
   const [copiedTag, setCopiedTag] = useState('');
+  const items = pickDisplayedReleases(releases, latest);
 
   const copyVersion = async (tagName: string) => {
     try {
@@ -29,13 +30,13 @@ export default function VersionsSection({ releases, latest, loaded }: Props) {
       <div className="versions-head">
         <div>
           <div className="label">RELEASES</div>
-          <h2>版本记录与下载</h2>
-          <p className="muted">版本数据实时读取自 GitHub Releases，安装包均托管于 GitHub Releases 并附 SHA-256 校验文件。</p>
+          <h2>最新版本下载</h2>
+          <p className="muted">安装包托管于 GitHub Releases 并附 SHA-256 校验文件，此处仅展示最新版本，历史版本请在 GitHub 查看。</p>
         </div>
         <a href="https://github.com/aigrego/ipanel/releases">在 GitHub 查看全部版本 ↗</a>
       </div>
 
-      {releases.length === 0 ? (
+      {items.length === 0 ? (
         <div className="empty-box">
           <p>{loaded ? '首个 GitHub Release 尚未发布，发布后会自动显示在这里。' : '正在加载版本记录...'}</p>
           <p className="muted">
@@ -44,7 +45,7 @@ export default function VersionsSection({ releases, latest, loaded }: Props) {
         </div>
       ) : (
         <div className="version-list">
-          {releases.map((item) => {
+          {items.map((item) => {
             const archive = item.assets.find((a) => a.name.endsWith('.tar.gz'));
             const checksum = item.assets.find((a) => a.name.endsWith('.sha256'));
             return (

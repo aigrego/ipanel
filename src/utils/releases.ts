@@ -45,6 +45,15 @@ export function pickLatestVersion(releases: ReleaseEntry[]): string {
   return '';
 }
 
+export function pickDisplayedReleases(releases: ReleaseEntry[], latest: string): ReleaseEntry[] {
+  const list = releases || [];
+  if (latest) {
+    const hit = list.find((item) => item.tagName === latest);
+    if (hit) return [hit];
+  }
+  return list.length > 0 ? [list[0]] : [];
+}
+
 export function buildInstallCommand(pagesBase: string, version?: string): string {
   const base = pagesBase.replace(/\/+$/, '');
   if (!version) {

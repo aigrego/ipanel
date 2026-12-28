@@ -3,7 +3,7 @@
 本仓库（GitHub `aigrego/ipanel`）承载 iPanel 的社区宣传官网、安装引导脚本和公开发布入口。
 
 - **React 官网**：使用 Vite + React + TypeScript 构建，部署到 **GitHub Pages**（默认 `https://aigrego.github.io/ipanel/`）。
-  - `/`：宣传页、一键安装命令、版本记录与下载列表（展示 Release Notes、安装包与 SHA-256 下载链接）。
+  - `/`：宣传页、一键安装命令、最新版本下载卡片（仅展示当前最新版的安装包、SHA-256 与 Release Notes；历史版本跳转 GitHub Releases 查看）。
   - `/quick_start.sh`：一键安装引导脚本，从 GitHub Releases 下载安装包并校验 SHA-256。
   - `/legal/licenses.html`：社区软件许可协议静态页。
   - `/latest`：最新正式版本号（纯文本），由 CI 根据 GitHub Releases 自动生成。

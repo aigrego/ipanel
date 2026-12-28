@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeReleases,
   pickLatestVersion,
+  pickDisplayedReleases,
   buildInstallCommand,
   formatBytes,
   formatDate,
@@ -56,6 +57,19 @@ test('pickLatestVersion skips prerelease entries', () => {
   assert.equal(list.length, 2);
   assert.equal(pickLatestVersion(list), 'v2.6.2-rc.40');
   assert.equal(pickLatestVersion([]), '');
+});
+
+test('pickDisplayedReleases returns only the latest release card', () => {
+  const list = normalizeReleases([
+    { tag_name: 'v2.6.2-rc.46', prerelease: false, published_at: '2026-12-27T02:00:00Z' },
+    { tag_name: 'v2.6.2-rc.47', prerelease: false, published_at: '2026-12-28T02:00:00Z' },
+    { tag_name: 'v2.6.2-rc.44', prerelease: false, published_at: '2026-12-26T02:00:00Z' },
+  ]);
+  const shown = pickDisplayedReleases(list, 'v2.6.2-rc.47');
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].tagName, 'v2.6.2-rc.47');
+  assert.deepEqual(pickDisplayedReleases(list, 'v9.9.9-missing'), [list[0]]);
+  assert.deepEqual(pickDisplayedReleases([], 'v2.6.2-rc.47'), []);
 });
 
 test('buildInstallCommand produces safe interactive commands', () => {

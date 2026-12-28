@@ -43,7 +43,7 @@ export default function InstallSection({ latest }: { latest: string }) {
         </button>
       </div>
       <p>
-        安装脚本会从 GitHub Releases 下载安装包并自动校验 SHA-256。需要指定历史版本时，可在下方版本列表点击「复制安装此版本」，或直接给脚本传入版本号参数（如 <code>sudo bash /tmp/ipanel-install.sh v2.6.2-rc.40</code>）。
+        安装脚本会从 GitHub Releases 下载安装包并自动校验 SHA-256。需要指定历史版本时，可在 GitHub Releases 查询对应版本号后传给脚本（如 <code>sudo bash /tmp/ipanel-install.sh v2.6.2-rc.40</code>）。
       </p>
     </section>
   );
