@@ -68,9 +68,23 @@ test('generate-release-meta writes snapshot, latest and changelog', async () => 
       prerelease: false,
       published_at: '2026-12-27T02:03:04Z',
       html_url: 'https://github.com/aigrego/ipanel/releases/tag/v2.6.2-rc.40',
+      body: '## 新功能\n- feat: rc should be filtered out\n',
+      assets: [
+        { name: 'ipanel-v2.6.2-rc.40-linux-amd64.tar.gz', size: 2048, browser_download_url: 'https://example.com/pkg-rc.tar.gz' },
+      ],
+    },
+    {
+      tag_name: 'v2.6.1',
+      name: 'iPanel v2.6.1',
+      draft: false,
+      prerelease: false,
+      published_at: '2026-12-20T02:03:04Z',
+      html_url: 'https://github.com/aigrego/ipanel/releases/tag/v2.6.1',
       body: '## 新功能\n- feat: one\n\n## 问题修复\n- fix: two\n- fix: three\n',
       assets: [
-        { name: 'ipanel-v2.6.2-rc.40-linux-amd64.tar.gz', size: 2048, browser_download_url: 'https://example.com/pkg.tar.gz' },
+        { name: 'ipanel-v2.6.1-linux-amd64.tar.gz', size: 2048, browser_download_url: 'https://example.com/pkg.tar.gz' },
+        { name: 'manifest.json', size: 500, browser_download_url: 'https://example.com/manifest.json' },
+        { name: 'manifest.json.sig', size: 512, browser_download_url: 'https://example.com/manifest.json.sig' },
       ],
     },
     {
@@ -97,17 +111,18 @@ test('generate-release-meta writes snapshot, latest and changelog', async () => 
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ipanel-meta-test-'));
       try {
         await runScript({ GITHUB_API_URL: base, SITE_DIST: tmp }, tmp);
-        assert.equal(fs.readFileSync(path.join(tmp, 'latest'), 'utf8'), 'v2.6.2-rc.40\n');
+        assert.equal(fs.readFileSync(path.join(tmp, 'latest'), 'utf8'), 'v2.6.1\n');
         const snapshot = JSON.parse(fs.readFileSync(path.join(tmp, 'releases.json'), 'utf8'));
-        assert.equal(snapshot.latest, 'v2.6.2-rc.40');
-        assert.equal(snapshot.releases.length, 1);
-        assert.equal(snapshot.releases[0].assets.length, 1);
+        assert.equal(snapshot.latest, 'v2.6.1');
+        assert.equal(snapshot.releases.length, 2);
+        assert.equal(snapshot.releases[0].prerelease, true);
+        assert.equal(snapshot.releases[1].assets.length, 3);
 
         const changelog = JSON.parse(fs.readFileSync(path.join(tmp, 'changelog.json'), 'utf8'));
         assert.equal(changelog.length, 1);
         assert.deepEqual(changelog[0], {
-          version: 'v2.6.2-rc.40',
-          createdAt: '2026-12-27 02:03:04',
+          version: 'v2.6.1',
+          createdAt: '2026-12-20 02:03:04',
           content: '## 新功能\n- feat: one\n\n## 问题修复\n- fix: two\n- fix: three\n',
           newCount: 1,
           optimizationCount: 0,

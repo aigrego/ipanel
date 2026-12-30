@@ -2,8 +2,34 @@ import type { GitHubReleaseInput, ReleaseEntry } from '../types.ts';
 
 export const DEFAULT_PAGES_BASE = 'https://aigrego.github.io/ipanel';
 export const DEFAULT_GITHUB_REPO = 'aigrego/ipanel';
-export const VERSION_TAG_RE = /^v[0-9][a-zA-Z0-9._-]*$/;
-const ASSET_NAME_RE = /^ipanel-v[0-9][a-zA-Z0-9._-]*-linux-(amd64|arm64)\.tar\.gz(\.sha256)?$/;
+export const VERSION_TAG_RE = /^v[0-9][a-zA-Z0-9._-]{0,63}$/;
+export const ASSET_NAME_RE =
+  /^(?:ipanel-v[0-9][a-zA-Z0-9._-]*-linux-(?:amd64|arm64)\.tar\.gz(?:\.sha256)?|manifest\.json(?:\.sig)?)$/;
+
+export function isValidReleaseTag(tag: string): boolean {
+  return VERSION_TAG_RE.test(tag) && !tag.includes('..');
+}
+
+export function isPrereleaseTag(tag: string): boolean {
+  return /-(alpha|beta|rc)/i.test(tag);
+}
+
+function isSafeHttpsAssetUrl(url: string): boolean {
+  if (!url || !url.startsWith('https://') || /[\s\x00-\x1f\x7f]/.test(url)) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && !u.username && !u.password && Boolean(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function assetSortRank(name: string): number {
+  if (name.endsWith('.tar.gz.sha256')) return 1;
+  if (name.endsWith('.tar.gz')) return 0;
+  if (name === 'manifest.json') return 2;
+  return 3;
+}
 
 export function normalizeReleases(raw: GitHubReleaseInput[], downloadBase?: string): ReleaseEntry[] {
   const fallbackBase = (downloadBase || '').replace(/\/+$/, '');
@@ -11,24 +37,25 @@ export function normalizeReleases(raw: GitHubReleaseInput[], downloadBase?: stri
   for (const item of raw || []) {
     if (!item || item.draft) continue;
     const tagName = (item.tag_name || '').trim();
-    if (!VERSION_TAG_RE.test(tagName)) continue;
+    if (!isValidReleaseTag(tagName)) continue;
     const assets = (Array.isArray(item.assets) ? item.assets : [])
-      .filter((a) => a && typeof a.name === 'string' && ASSET_NAME_RE.test(a.name))
+      .filter((a) => a && typeof a.name === 'string' && ASSET_NAME_RE.test(a.name) && !a.name.includes('..'))
       .map((a) => ({
         name: a.name as string,
         size: typeof a.size === 'number' ? a.size : 0,
         url:
           typeof a.browser_download_url === 'string' && a.browser_download_url
-            ? a.browser_download_url
+            ? a.browser_download_url.trim()
             : fallbackBase
               ? `${fallbackBase}/${encodeURIComponent(tagName)}/${encodeURIComponent(a.name as string)}`
               : '',
       }))
-      .sort((a, b) => Number(a.name.endsWith('.sha256')) - Number(b.name.endsWith('.sha256')));
+      .filter((a) => isSafeHttpsAssetUrl(a.url))
+      .sort((a, b) => assetSortRank(a.name) - assetSortRank(b.name));
     result.push({
       tagName,
       name: item.name || `iPanel ${tagName}`,
-      prerelease: Boolean(item.prerelease),
+      prerelease: Boolean(item.prerelease) || isPrereleaseTag(tagName),
       publishedAt: item.published_at || item.created_at || '',
       body: item.body || '',
       htmlUrl: item.html_url || '',
@@ -56,10 +83,13 @@ export function pickDisplayedReleases(releases: ReleaseEntry[], latest: string):
 
 export function buildInstallCommand(pagesBase: string, version?: string): string {
   const base = pagesBase.replace(/\/+$/, '');
-  if (!version) {
-    return `sudo bash -c "$(curl -fsSL ${base}/quick_start.sh)"`;
+  if (!/^https:\/\/[a-zA-Z0-9._:-]+(\/[a-zA-Z0-9._/-]*)?$/.test(base)) {
+    throw new Error(`Invalid pages base URL: ${pagesBase}`);
   }
-  if (!VERSION_TAG_RE.test(version)) {
+  if (!version) {
+    return `curl -fsSL ${base}/quick_start.sh -o /tmp/ipanel-install.sh && sudo bash /tmp/ipanel-install.sh`;
+  }
+  if (!isValidReleaseTag(version)) {
     throw new Error(`Invalid version tag: ${version}`);
   }
   return `curl -fsSL ${base}/quick_start.sh -o /tmp/ipanel-install.sh && sudo bash /tmp/ipanel-install.sh ${version}`;

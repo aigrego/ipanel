@@ -30,17 +30,27 @@ jobs:
 
           ym=$(date -u +%Y-%m)
           prev_ym=$(date -u -d "$ym-01 -1 month" +%Y-%m)
-          curl -fSL --connect-timeout 15 --max-time 180 --retry 2 -o GeoIP.mmdb.gz \
+          curl -q -fSL --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 180 --retry 2 -o GeoIP.mmdb.gz \
             "https://download.db-ip.com/free/dbip-city-lite-${ym}.mmdb.gz" || \
-          curl -fSL --connect-timeout 15 --max-time 180 --retry 2 -o GeoIP.mmdb.gz \
+          curl -q -fSL --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 180 --retry 2 -o GeoIP.mmdb.gz \
             "https://download.db-ip.com/free/dbip-city-lite-${prev_ym}.mmdb.gz"
 
+          gzip -t GeoIP.mmdb.gz
           gzip -dc GeoIP.mmdb.gz > GeoIP.mmdb
           size=$(wc -c < GeoIP.mmdb | tr -d ' ')
           if [[ ! $size =~ ^[0-9]+$ ]] || (( size < 10485760 )); then
             echo "Unexpected GeoIP.mmdb size: $size" >&2
             exit 1
           fi
+          python3 - <<'PY'
+          import os
+          size = os.path.getsize('GeoIP.mmdb')
+          with open('GeoIP.mmdb', 'rb') as f:
+              f.seek(max(0, size - 65536))
+              tail = f.read(65536)
+          if b'\xab\xcd\xefMaxMind.com' not in tail:
+              raise SystemExit('Invalid MMDB metadata marker in last 64 KiB; refusing to publish')
+          PY
           sha256sum GeoIP.mmdb > GeoIP.mmdb.sha256
 
           gh release view geoip -R "$REPO" >/dev/null 2>&1 || \
@@ -55,7 +65,7 @@ jobs:
           public_base="https://github.com/${REPO}/releases/download/geoip"
           actual=''
           for attempt in 1 2 3 4 5; do
-            actual=$(curl -q -fsSL --connect-timeout 10 --max-time 60 -H 'Cache-Control: no-cache' "$public_base/GeoIP.mmdb.sha256" | awk '{print $1}') || actual=''
+            actual=$(curl -q -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 -H 'Cache-Control: no-cache' "$public_base/GeoIP.mmdb.sha256" | awk '{print $1}') || actual=''
             [[ $actual == "$expected" ]] && break
             sleep 5
           done

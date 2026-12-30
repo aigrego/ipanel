@@ -31,7 +31,7 @@ export default function VersionsSection({ releases, latest, loaded }: Props) {
         <div>
           <div className="label">RELEASES</div>
           <h2>最新版本下载</h2>
-          <p className="muted">安装包托管于 GitHub Releases 并附 SHA-256 校验文件，此处仅展示最新版本，历史版本请在 GitHub 查看。</p>
+          <p className="muted">安装包托管于 GitHub Releases；标有“含签名清单”的版本附带 manifest.json，安装/升级时由客户端用内嵌公钥验签（前端展示不作信任依据）。</p>
         </div>
         <a href="https://github.com/aigrego/ipanel/releases">在 GitHub 查看全部版本 ↗</a>
       </div>
@@ -55,6 +55,9 @@ export default function VersionsSection({ releases, latest, loaded }: Props) {
                     <h3>{item.tagName}</h3>
                     {item.tagName === latest && <span className="badge badge-latest">最新推荐</span>}
                     {item.prerelease && <span className="badge badge-pre">预发布</span>}
+                    {item.assets.some((a) => a.name === 'manifest.json') && (
+                      <span className="badge badge-latest" title="附带签名清单，客户端安装或升级时会验证 RSA 签名">含签名清单</span>
+                    )}
                     {item.publishedAt && <span className="muted">{formatDate(item.publishedAt)}</span>}
                   </div>
                 </div>

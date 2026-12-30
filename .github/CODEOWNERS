@@ -1,0 +1,6 @@
+/package.json @aigrego
+/package-lock.json @aigrego
+/public/ @aigrego
+/.github/ @aigrego
+/scripts/ @aigrego
+/src/utils/releases.ts @aigrego
