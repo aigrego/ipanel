@@ -69,7 +69,7 @@ export function pickLatestVersion(releases: ReleaseEntry[]): string {
   for (const item of releases || []) {
     if (!item.prerelease) return item.tagName;
   }
-  return releases && releases.length > 0 ? releases[0].tagName : '';
+  return '';
 }
 
 export function pickDisplayedReleases(releases: ReleaseEntry[], latest: string): ReleaseEntry[] {

@@ -71,7 +71,7 @@ test('prerelease tag is forced true even when GitHub API has prerelease=false', 
   assert.equal(pickLatestVersion([]), '');
   assert.equal(
     pickLatestVersion(normalizeReleases([{ tag_name: 'v2.6.2-rc.51', prerelease: false }, { tag_name: 'v2.6.2-rc.50', prerelease: true }])),
-    'v2.6.2-rc.51',
+    '',
   );
   assert.equal(normalizeReleases([{ tag_name: 'v1..2', prerelease: false }]).length, 0);
 });
