@@ -104,14 +104,14 @@ test('pickDisplayedReleases returns only the latest release card', () => {
   assert.deepEqual(pickDisplayedReleases([], 'v2.6.4'), []);
 });
 
-test('buildInstallCommand produces safe two-step interactive commands', () => {
+test('buildInstallCommand produces safe sudo pipe commands without temp script files', () => {
   assert.equal(
     buildInstallCommand('https://aigrego.github.io/ipanel/'),
-    'curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh -o /tmp/ipanel-install.sh && sudo bash /tmp/ipanel-install.sh',
+    'curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh | sudo bash -s',
   );
   assert.equal(
     buildInstallCommand('https://aigrego.github.io/ipanel', 'v2.6.3'),
-    'curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh -o /tmp/ipanel-install.sh && sudo bash /tmp/ipanel-install.sh v2.6.3',
+    'curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh | sudo bash -s -- v2.6.3',
   );
   assert.throws(() => buildInstallCommand('https://example.com', 'v1.0.0; rm -rf /'), /Invalid version tag/);
   assert.throws(() => buildInstallCommand('https://example.com', 'v1.0..0'), /Invalid version tag/);

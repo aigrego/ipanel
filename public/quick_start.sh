@@ -528,7 +528,7 @@ reexec_as_root() {
   command -v sudo >/dev/null || fail '需要 root 权限，请切换到 root 用户后重试。'
   local self_src=${BASH_SOURCE[0]:-} self_copy
   if [[ -z $self_src || $self_src == /dev/fd/* || $self_src == bash || $self_src == -bash || ! -f $self_src ]]; then
-    fail '拒绝从管道/stdin 以非 root 身份二次下载安装脚本提权。请先用 curl 保存脚本到本地文件、核对带外 SHA-256 后执行：sudo bash /path/to/quick_start.sh'
+    fail '拒绝非 root 身份从管道/stdin 二次下载提权。请改用 curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh | sudo bash -s（由 sudo 提权后已是 root），或先将脚本保存到本地核对带外 SHA-256 后执行：sudo bash /path/to/quick_start.sh'
   fi
   grep -q 'EMBEDDED_RELEASE_PUBKEY_PEM' "$self_src" 2>/dev/null || fail '本地脚本文件不是有效的 quick_start.sh。'
   self_copy="$work/quick_start.sh"
@@ -589,6 +589,9 @@ main() {
     if [[ -t 0 ]]; then
       read -rp "安装版本（含 v）${version:+ [最新发布：$version]}: " choice || true
       version=${choice:-$version}
+    elif (exec 3</dev/tty) 2>/dev/null; then
+      read -rp "安装版本（含 v）${version:+ [最新发布：$version]}: " choice < /dev/tty || true
+      version=${choice:-$version}
     fi
   fi
   [[ $version =~ $VERSION_TAG_RE && $version != *..* ]] || fail '版本无效，请传入 v 开头的已发布版本号（例如：v2.6.3）。'
@@ -634,9 +637,17 @@ main() {
   [[ -f $work/$name/VERSION && ! -L $work/$name/VERSION ]] || fail '安装包缺少 VERSION 普通文件。'
   [[ $(tr -d '\r\n' < "$work/$name/VERSION") == "$version" ]] || fail '包内版本与请求不一致。'
   [[ -f $work/$name/install.sh && ! -L $work/$name/install.sh ]] || fail '安装包内 install.sh 缺失或为符号链接，已拒绝执行。'
-  (cd "$work" && bash "$name/install.sh")
+  if [[ -t 0 ]]; then
+    (cd "$work" && bash "$name/install.sh")
+  elif (exec 3</dev/tty) 2>/dev/null; then
+    # Script arrived via stdin pipe; attach install.sh to the real terminal so
+    # interactive prompts and tty checks use keyboard input, never pipe bytes.
+    (cd "$work" && bash "$name/install.sh" < /dev/tty)
+  else
+    (cd "$work" && bash "$name/install.sh" < /dev/null)
+  fi
 }
 
-if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+if [[ ${BASH_SOURCE[0]:-$0} == "$0" ]]; then
   main "$@"
 fi

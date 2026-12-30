@@ -15,20 +15,28 @@
 
 ## 推荐安装方式（Linux x86_64）
 
-**标准两步安装**（先落盘再 sudo 执行，脚本内强制验签；官网“复制命令”生成的也是这种形式）：
+**推荐一行管道安装**（脚本本体不落盘临时文件；交互提问直接读取当前终端 `/dev/tty`；包内强制 RSA 验签；官网“复制命令”按钮默认生成的就是这种形式）：
 
 ```bash
-curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh -o /tmp/ipanel-install.sh && sudo bash /tmp/ipanel-install.sh
+curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh | sudo bash -s
 ```
 
-**带外校验版（高安全环境推荐）**：`<从内网公告核对到的 sha256>` 不要从同一个 Pages 拉取，必须从内网运维文档、内部公告等独立信任渠道获取：
+指定版本时用 `--` 把版本号传给脚本（`--` 不能省略）：
+
+```bash
+curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh | sudo bash -s -- v2.6.3
+```
+
+管道执行安全说明：脚本结构为「全部函数与变量定义在前、唯一的 `main "$@"` 调用在最后一行」，若下载中途断流未读到末尾，`main` 不会被调用，不会执行任何安装动作；不带 `sudo` 的 `curl | bash`（非 root 管道）会被明确拒绝。若 `curl` 因 404 等原因完全没取到内容，`bash -s` 读空输入退出码为 0 但不做任何操作，可用 `ipctl status` 确认安装结果。非交互场景也可用环境变量传入版本：`curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh | sudo IPANEL_VERSION=v2.6.3 bash -s`（变量写在 `sudo` 后才会传给 root 侧的脚本）。安装包本体在验签与解压前仍会进入 `0700` 权限的 `mktemp` 工作目录，并在脚本退出时由 `trap` 自动清理。
+
+**带外校验版（高安全环境，需先核对脚本本体指纹再执行）**：`<从内网公告核对到的 sha256>` 不要从同一个 Pages 拉取，必须从内网运维文档、内部公告等独立信任渠道获取；先将脚本落盘校验 SHA-256 通过后再执行：
 
 ```bash
 curl -fsSL https://aigrego.github.io/ipanel/quick_start.sh -o /tmp/ipanel-install.sh
 echo "<从内网公告核对到的 sha256>  /tmp/ipanel-install.sh" | sha256sum -c - && sudo bash /tmp/ipanel-install.sh
 ```
 
-指定版本在末尾追加版本号，例如 `sudo bash /tmp/ipanel-install.sh v2.6.3`。
+这种本地文件方式指定版本在末尾追加版本号即可，例如 `sudo bash /tmp/ipanel-install.sh v2.6.3`。
 
 安装脚本安全策略：
 
@@ -36,7 +44,7 @@ echo "<从内网公告核对到的 sha256>  /tmp/ipanel-install.sh" | sha256sum 
 - **HTTPS-only 与同源同目录**：`curl` 默认 `--proto '=https' --proto-redir '=https'`（禁止 HTTPS→HTTP 降级跳转）；唯一例外是精确内网源 `http://livebook:19000`（内网 RustFS，公网下载域名已废弃）——仅初始请求允许明文 HTTP，任何重定向仍只限 `--proto-redir '=https'`；包 URL、`manifest.json` URL、`.sig` URL 必须 scheme、host（含端口）、目录完全相同。
 - **默认下载源顺序**：内网 RustFS `http://livebook:19000/innev-cloud/ipanel`（目录布局 `<base>/releases/<version>/`，无 `releases.json`）优先，公网 Pages `https://aigrego.github.io/ipanel`（先试目录布局，再回退 `releases.json` 解析 GitHub Release 资产 URL）兜底。
 - **无 `api.github.com` 安装源、不读 `--netrc`**：不会把本机 `~/.netrc` 凭据发往 `releases.json` 中的地址。
-- **非 root 提权复用本地脚本副本**：非 root 执行时复用当前本地脚本文件（0700 临时目录内副本）经 `sudo env <白名单变量>` 重入；若通过 `curl | bash` 从 stdin 管道运行，`sudo` 重入会明确拒绝并提示先保存为本地文件，绝不会二次从网上下载脚本来提权。
+- **root 管道与非 root 本地脚本边界**：`curl ... | sudo bash -s` 由 `sudo` 先提权为 root（`EUID=0`）后直接运行 `main`，交互输入通过 `< /dev/tty` 读取控制终端；**不带 `sudo` 的非 root 管道 `curl | bash`** 仍在 `reexec_as_root` 处明确拒绝（绝不二次从网上下载脚本提权），提示改用 `curl ... | sudo bash -s` 或保存本地核对 SHA-256 后执行。非 root 直接执行本地脚本文件时，复用当前本地脚本副本（0700 临时目录）经 `sudo env <白名单变量>` 重入。
 - **应急逃逸开关（仅限 root 通过 systemd drop-in 或服务环境显式设置，默认全部关闭）**：
   - `IPANEL_ALLOW_INSECURE_HTTP=1`：允许任意 `http://` URL（stderr 打印醒目 WARN；包仍须通过签名验证）。精确内网源 `http://livebook:19000` 默认已可信，**不需要**此开关。
   - `IPANEL_INSTALL_SIGNATURE_MODE=warn`：验签失败时临时回退到校验同源 `.sha256`，打印醒目 `SECURITY WARN` 并在安装前再次告警。默认未设置或任何其他值均按 `enforce` 处理。

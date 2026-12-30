@@ -43,7 +43,7 @@ export default function InstallSection({ latest }: { latest: string }) {
         </button>
       </div>
       <p>
-        安装脚本强制验证发布 RSA 签名清单（manifest.json）及包内 sha256/size，不会退化为仅信任同源的 SHA-256 文件。高安全环境建议先通过内网公告等独立渠道核对 quick_start.sh 的 SHA-256 再执行（见 README）。需要指定版本时追加版本号参数（如 <code>sudo bash /tmp/ipanel-install.sh v2.6.3</code>）。
+        安装脚本通过管道执行、不落地临时脚本文件，交互提问直接读取当前终端；包内强制验证发布 RSA 签名清单（manifest.json）及包内 sha256/size，不会退化为仅信任同源的 SHA-256 文件。指定版本示例：<code>curl -fsSL {scriptUrl} | sudo bash -s -- v2.6.3</code>。高安全环境如需执行前核对脚本 SHA-256，可选 README 中的带外校验方式。
       </p>
     </section>
   );

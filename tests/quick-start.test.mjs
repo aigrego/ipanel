@@ -24,6 +24,21 @@ async function runBash(code, args = [], env = {}) {
   });
 }
 
+function runPipedBash(input, args = [], env = {}) {
+  return new Promise((resolve) => {
+    const child = execFile(
+      'bash',
+      ['-s', ...args],
+      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, env: { ...process.env, ...env } },
+      (err, stdout, stderr) => {
+        const status = err ? (typeof err.code === 'number' ? err.code : 1) : 0;
+        resolve({ status, stdout, stderr });
+      },
+    );
+    child.stdin.end(input);
+  });
+}
+
 function makeRsaPair(modulusLength = 3072) {
   const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength });
   return {
@@ -64,7 +79,33 @@ test('quick_start.sh passes bash syntax check and contains no GitHub API or netr
   assert.ok(!scriptText.includes('api.github.com'), 'must not reference api.github.com');
   assert.ok(!scriptText.includes('gh-api:'), 'must not offer gh-api sources');
   assert.ok(!scriptText.includes('--netrc'), 'must not send local .netrc credentials to manifest URLs');
-  assert.ok(scriptText.includes("if [[ \"${BASH_SOURCE[0]}\" == \"$0\" ]]"), 'must guard main entry');
+  assert.ok(scriptText.includes('if [[ ${BASH_SOURCE[0]:-$0} == "$0" ]]'), 'must guard main entry for both files and bash -s');
+});
+
+test('quick_start.sh piped to bash -s actually invokes main instead of silently exiting 0', async () => {
+  const res = await runPipedBash(scriptText, []);
+  assert.notEqual(res.status, 0, `main must run and fail on host checks rather than silently skip; stdout=${res.stdout} stderr=${res.stderr}`);
+  assert.ok(res.stderr.trim().length > 0, 'expected explicit failure message on stderr');
+});
+
+test('quick_start.sh piped to bash -s forwards -- arguments to main exactly once', async () => {
+  const marker = 'if [[ ${BASH_SOURCE[0]:-$0} == "$0" ]]; then';
+  const idx = scriptText.lastIndexOf(marker);
+  assert.ok(idx > 0, 'main guard marker found');
+  const probeScript = `${scriptText.slice(0, idx)}main() { printf 'MAIN_RAN argc=%s args=%s\\n' "$#" "$*"; }\n${scriptText.slice(idx)}`;
+
+  const one = await runPipedBash(probeScript, ['--', 'v2.6.3']);
+  assert.equal(one.status, 0, one.stderr);
+  assert.equal(one.stdout, 'MAIN_RAN argc=1 args=v2.6.3\n');
+
+  const none = await runPipedBash(probeScript, []);
+  assert.equal(none.status, 0, none.stderr);
+  assert.equal(none.stdout, 'MAIN_RAN argc=0 args=\n');
+});
+
+test('sourcing quick_start.sh never auto-invokes main', async () => {
+  const { stdout } = await execFileAsync('bash', ['-c', 'set -euo pipefail; source "$1"; printf "SOURCE_OK\\n"', '_', scriptPath]);
+  assert.equal(stdout, 'SOURCE_OK\n');
 });
 
 test('parse_urls is HTTPS-only by default, trusts the exact livebook origin, and allows other HTTP only with explicit insecure env', async () => {

@@ -87,12 +87,12 @@ export function buildInstallCommand(pagesBase: string, version?: string): string
     throw new Error(`Invalid pages base URL: ${pagesBase}`);
   }
   if (!version) {
-    return `curl -fsSL ${base}/quick_start.sh -o /tmp/ipanel-install.sh && sudo bash /tmp/ipanel-install.sh`;
+    return `curl -fsSL ${base}/quick_start.sh | sudo bash -s`;
   }
   if (!isValidReleaseTag(version)) {
     throw new Error(`Invalid version tag: ${version}`);
   }
-  return `curl -fsSL ${base}/quick_start.sh -o /tmp/ipanel-install.sh && sudo bash /tmp/ipanel-install.sh ${version}`;
+  return `curl -fsSL ${base}/quick_start.sh | sudo bash -s -- ${version}`;
 }
 
 export function formatBytes(size: number): string {
