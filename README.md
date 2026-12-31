@@ -83,7 +83,7 @@ node scripts/embed-release-pubkey.mjs /path/to/release-public-key.pem
 - **分支与 Tag ruleset**：
   - `main` ruleset（id `30692202`）：保留禁删除、禁强推、`pull_request` 规则；待 `.github/workflows/pr-check.yml` 至少一次 PR 跑绿后添加 required status check context `build`。开启 `require_code_owner_review` 前先确认你的 PR 工作流是跨账号互审（作者本人无法在 GitHub approve 自己的 PR，单账号维护者不要同时把 `required_approving_review_count` 卡在无法 approve 的配置上）；Bypass list 最小化。`.github/CODEOWNERS` 已覆盖 `package.json`、锁文件、`public/`、`.github/`、`scripts/`、`src/utils/releases.ts` 和公钥表（`/scripts/` 下）。
   - 新建 **tag ruleset**：target `tag`，pattern `v*`，启用 **Restrict deletions** 与 **Block force pushes**；**不要勾选 Restrict creations**（避免 GitHub Release 自动创建 tag 被拦截）。
-- **Gitea `iPanel` CI 所需密钥与变量**（详见 `iPanel/docs/release-signing-keys.md` 和加固配置清单）：
+- **Gitea `iPanel` CI 所需密钥与变量**（密钥规范见根仓 [docs/release-signing-keys.md](https://code.innev.cn/innev-lab/console/src/branch/main/docs/release-signing-keys.md)，配置清单见 [docs/supply-chain-operator-checklist.md](https://code.innev.cn/innev-lab/console/src/branch/main/docs/supply-chain-operator-checklist.md)，均在外层 `console` 仓）：
   - 专用 runner label：`ipanel-release`（与 `[self-hosted, ipanel-release]` 匹配），runner 使用非 root 或受限专用账号并定期清理残留工作目录。
   - Gitea Secret `INNEV_CI_TOKEN`（只读代码）、`RUSTFS_STAGING_*`（仅 `builds/*` 读写）与 `RUSTFS_RELEASE_*`（`builds/*` 读、`releases/*`/`latest`/`geo/*` 写）分离；`vars.RUSTFS_ENDPOINT`（S3 端点）、`vars.RUSTFS_PUBLIC_URL`（安装包公共基址，内网 `http://livebook:19000/innev-cloud/ipanel`，公网下载域名已废弃）。
   - 签名信任域（`environment: release-sign` 保护）：`vars.IPANEL_RELEASE_SIGN_KID`、`vars.VAULT_ADDR`/`vars.VAULT_TRANSIT_KEY` + `secrets.VAULT_TOKEN`（推荐），或临时 `secrets.RELEASE_SIGNING_KEY_PEM`（0600 私钥内容，绝不放 GitHub）。`vars.IPANEL_RELEASE_ADMINS` 配置允许 break-glass 覆盖发布版的账号。
